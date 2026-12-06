@@ -28,3 +28,7 @@ pnpm-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local verification screenshots
+/pictures/
+/.playwright-cli/
