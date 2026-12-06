@@ -1,0 +1,179 @@
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BarberDashboardView } from "@/features/dashboard/components/BarberDashboardView";
+import type { DashboardState } from "@/features/dashboard/types/DashboardTypes";
+
+const mockNextCustomerAction = vi.fn();
+vi.mock("@/features/dashboard/actions/nextCustomerAction", () => ({
+  nextCustomerAction: (...args: unknown[]) => mockNextCustomerAction(...args),
+}));
+
+vi.mock("@clerk/nextjs", () => ({
+  UserButton: () => <div data-testid="clerk-user-button" />,
+}));
+
+const baseState: DashboardState = {
+  barberId: "barber_1",
+  barberName: "Imran",
+  queueId: "queue_1",
+  joinSlug: "imran-abc",
+  isOpen: true,
+  avgServiceMinutes: 18,
+  servedCount: 4,
+  servedToday: 6,
+  serving: {
+    id: "t_serving",
+    customerName: "Ravi",
+    source: "SELF",
+    joinedAt: "2026-12-07T09:40:00.000Z",
+    calledAt: "2026-12-07T09:50:00.000Z",
+  },
+  waiting: [
+    {
+      id: "t_w1",
+      customerName: "Arjun",
+      source: "SELF",
+      joinedAt: "2026-12-07T09:45:00.000Z",
+      calledAt: null,
+    },
+    {
+      id: "t_w2",
+      customerName: "Sam",
+      source: "WALK_IN",
+      joinedAt: "2026-12-07T09:52:00.000Z",
+      calledAt: null,
+    },
+  ],
+};
+
+describe("BarberDashboardView", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    mockNextCustomerAction.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("renders Now Serving, waiting list timeline, Walk-in badge, and Today's Counts", () => {
+    render(<BarberDashboardView initialState={baseState} clerkEnabled={false} />);
+
+    expect(screen.getByText("Imran's Chair")).toBeInTheDocument();
+    expect(screen.getByText("Ravi")).toBeInTheDocument();
+    expect(screen.getByText("Waiting Line (2)")).toBeInTheDocument();
+    expect(screen.getByText("#1")).toBeInTheDocument();
+    expect(screen.getByText("Arjun")).toBeInTheDocument();
+    expect(screen.getByText("#2")).toBeInTheDocument();
+    expect(screen.getByText("Sam")).toBeInTheDocument();
+    expect(screen.getByText("Walk-in")).toBeInTheDocument();
+    expect(screen.getByText("6")).toBeInTheDocument();
+    expect(screen.getByText("Avg ~18 min")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Next Customer" }),
+    ).toBeEnabled();
+  });
+
+  it("adapts Next CTA label across all four queue states", () => {
+    const { rerender } = render(
+      <BarberDashboardView
+        initialState={{ ...baseState, serving: null }}
+        clerkEnabled={false}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Call First Customer" }),
+    ).toBeEnabled();
+
+    rerender(
+      <BarberDashboardView
+        initialState={{ ...baseState, waiting: [] }}
+        clerkEnabled={false}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Finish Current Customer" }),
+    ).toBeEnabled();
+
+    rerender(
+      <BarberDashboardView
+        initialState={{ ...baseState, serving: null, waiting: [] }}
+        clerkEnabled={false}
+      />,
+    );
+    const emptyButton = screen.getByRole("button", { name: "No One Waiting" });
+    expect(emptyButton).toBeDisabled();
+    expect(
+      screen.getByText("Chair is empty — ready for the next customer"),
+    ).toBeInTheDocument();
+  });
+
+  it("disables Next CTA while in flight to prevent double-taps and updates state on resolve", async () => {
+    const user = userEvent.setup();
+    let resolveAction!: (val: { ok: true; state: DashboardState }) => void;
+    mockNextCustomerAction.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveAction = resolve;
+        }),
+    );
+
+    render(<BarberDashboardView initialState={baseState} clerkEnabled={false} />);
+
+    const nextButton = screen.getByRole("button", { name: "Next Customer" });
+    await user.click(nextButton);
+    await user.click(nextButton);
+
+    expect(mockNextCustomerAction).toHaveBeenCalledTimes(1);
+    expect(nextButton).toBeDisabled();
+
+    resolveAction({
+      ok: true,
+      state: {
+        ...baseState,
+        servedToday: 7,
+        serving: baseState.waiting[0],
+        waiting: [baseState.waiting[1]],
+      },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("Waiting Line (1)")).toBeInTheDocument();
+    });
+    expect(screen.getByText("7")).toBeInTheDocument();
+  });
+
+  it("polls GET /api/dashboard every 30s while visible and pauses when hidden", async () => {
+    vi.useFakeTimers();
+    let visibilityState: DocumentVisibilityState = "visible";
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => visibilityState,
+    });
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...baseState,
+        servedToday: 9,
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<BarberDashboardView initialState={baseState} clerkEnabled={false} />);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("9")).toBeInTheDocument();
+
+    visibilityState = "hidden";
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

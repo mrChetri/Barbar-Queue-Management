@@ -1,4 +1,4 @@
-import { auth } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { isClerkConfigured } from "./clerk-config";
 
 export interface AuthSession {
@@ -17,4 +17,22 @@ export async function getAuthSession(): Promise<AuthSession> {
     isSignedIn: Boolean(userId),
     clerkUserId: userId ?? null,
   };
+}
+
+/** Resolve the signed-in user's display name from Clerk (fallback "Barber"). */
+export async function getAuthDisplayName(): Promise<string> {
+  if (!isClerkConfigured()) {
+    return "Barber";
+  }
+
+  try {
+    const user = await currentUser();
+    const fullName = [user?.firstName, user?.lastName]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    return fullName || user?.username || "Barber";
+  } catch {
+    return "Barber";
+  }
 }
