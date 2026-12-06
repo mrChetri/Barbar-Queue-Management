@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+:root {
+  --bg-abyss: #061420;
+  --bg-ocean: #091e2e;
+  --bg-hero-start: #1494b8;
+  --bg-hero-end: #0b3954;
+  --surface-glass: rgba(13, 43, 66, 0.65);
+  --surface-glass-elevated: rgba(19, 59, 89, 0.78);
+  --border-glass: rgba(255, 255, 255, 0.16);
+  --border-gold: rgba(245, 184, 65, 0.5);
+  --text-primary: #ffffff;
+  --text-secondary: #b8d4e6;
+  --text-muted: #7fa3bc;
+  --cta-white-bg: #ffffff;
+  --cta-white-fg: #061420;
+  --accent-gold: #f5b841;
+  --accent-gold-fg: #061420;
+  --accent-cyan: #28c4df;
+  --status-success: #22c55e;
+  --status-warning: #f5b841;
+  --status-danger: #ef4444;
+}
+
+@theme inline {
+  --font-display: var(--font-nunito), sans-serif;
+  --font-sans: var(--font-dm-sans), sans-serif;
+  --color-abyss: var(--bg-abyss);
+  --color-ocean: var(--bg-ocean);
+  --color-hero-start: var(--bg-hero-start);
+  --color-hero-end: var(--bg-hero-end);
+  --color-border-glass: var(--border-glass);
+  --color-border-gold: var(--border-gold);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-cta-white-bg: var(--cta-white-bg);
+  --color-cta-white-fg: var(--cta-white-fg);
+  --color-gold: var(--accent-gold);
+  --color-gold-fg: var(--accent-gold-fg);
+  --color-cyan-glow: var(--accent-cyan);
+  --color-status-success: var(--status-success);
+  --color-status-warning: var(--status-warning);
+  --color-status-danger: var(--status-danger);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  background-color: var(--bg-abyss);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+.ocean-backdrop {
+  background:
+    radial-gradient(circle at 50% -10%, rgba(20, 148, 184, 0.35), transparent 55%),
+    radial-gradient(circle at 85% 20%, rgba(40, 196, 223, 0.14), transparent 45%),
+    radial-gradient(circle at 15% 85%, rgba(245, 184, 65, 0.08), transparent 45%),
+    linear-gradient(180deg, #0b3954 0%, #091e2e 38%, #061420 100%);
+}
+
+.ocean-hero-curve {
+  background: linear-gradient(180deg, #1494b8 0%, #0f6888 55%, #0b3954 100%);
+}
+
+.glass-card {
+  background: var(--surface-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-glass);
+  box-shadow:
+    0 12px 32px -8px rgba(3, 12, 22, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.glass-card-elevated {
+  background: var(--surface-glass-elevated);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border-glass);
+  box-shadow:
+    0 16px 40px -10px rgba(3, 12, 22, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+@keyframes ocean-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+.animate-ocean-breathe {
+  animation: ocean-breathe 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-ocean-breathe {
+    animation: none;
+  }
+}

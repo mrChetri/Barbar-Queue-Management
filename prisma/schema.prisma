@@ -1,0 +1,69 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum TicketStatus {
+  WAITING
+  SERVING
+  DONE
+  REMOVED
+}
+
+enum TicketSource {
+  SELF
+  WALK_IN
+}
+
+model Shop {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now())
+  barbers   Barber[]
+}
+
+model Barber {
+  id          String   @id @default(cuid())
+  clerkUserId String   @unique
+  name        String
+  shopId      String?
+  shop        Shop?    @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  queue       Queue?
+  createdAt   DateTime @default(now())
+}
+
+model Queue {
+  id                    String   @id @default(cuid())
+  barberId              String   @unique
+  barber                Barber   @relation(fields: [barberId], references: [id], onDelete: Cascade)
+  joinSlug              String   @unique
+  defaultServiceMinutes Int      @default(20)
+  avgServiceMinutes     Float    @default(20)
+  servedCount           Int      @default(0)
+  isOpen                Boolean  @default(true)
+  tickets               Ticket[]
+  createdAt             DateTime @default(now())
+}
+
+model Ticket {
+  id           String       @id @default(cuid())
+  queueId      String
+  queue        Queue        @relation(fields: [queueId], references: [id], onDelete: Cascade)
+  customerName String
+  ticketCode   String       @unique
+  status       TicketStatus @default(WAITING)
+  source       TicketSource @default(SELF)
+  joinedAt     DateTime     @default(now())
+  calledAt     DateTime?
+  finishedAt   DateTime?
+  endedAt      DateTime?
+
+  @@index([queueId, status, joinedAt])
+  @@index([endedAt])
+  @@unique([queueId], map: "ticket_one_serving_per_queue", where: { status: "SERVING" })
+}
