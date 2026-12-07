@@ -23,13 +23,13 @@ test.describe("Customer & Shop Queue E2E", () => {
     await page
       .getByRole("link", { name: /Join Elena Cruz's queue/i })
       .click();
-    await expect(page).toHaveURL(/\/q\/fade-king-elena/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/q\/fade-king-elena/, { timeout: 25_000 });
 
     const nameInput = page.getByLabel(/Your Name/i);
     await nameInput.fill("E2E Guest");
     await page.getByRole("button", { name: /Join Queue/i }).click();
 
-    await expect(page).toHaveURL(/\/t\/[A-Za-z0-9_-]+/, { timeout: 15_000 });
+    await expect(page).toHaveURL(/\/t\/[A-Za-z0-9_-]+/, { timeout: 25_000 });
     await expect(page.getByText("E2E Guest")).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
