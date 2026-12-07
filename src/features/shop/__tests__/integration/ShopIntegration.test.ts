@@ -111,7 +111,9 @@ describe("ShopService integration", () => {
     expect(summary?.shopName).toBe(shop.name);
     expect(summary?.barbers).toHaveLength(2);
 
-    const marcus = summary?.barbers.find((b) => b.barberId === openBarber.id);
+    const marcus = summary?.barbers.find(
+      (barber) => barber.barberId === openBarber.id,
+    );
     expect(marcus).toMatchObject({
       barberName: "Marcus",
       joinSlug: `marcus-${suffix}`,
@@ -120,7 +122,9 @@ describe("ShopService integration", () => {
       estimatedWaitMinutes: 55,
     });
 
-    const teo = summary?.barbers.find((b) => b.barberId === closedBarber.id);
+    const teo = summary?.barbers.find(
+      (barber) => barber.barberId === closedBarber.id,
+    );
     expect(teo).toMatchObject({
       barberName: "Teo",
       joinSlug: `teo-${suffix}`,

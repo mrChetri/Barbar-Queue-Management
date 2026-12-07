@@ -1,4 +1,4 @@
-import { AlertCircle, Clock, Scissors, Store, Users } from "lucide-react";
+import { AlertCircle, Scissors, Store, Users } from "lucide-react";
 import Link from "next/link";
 import type {
   ShopBarberSummary,
@@ -133,11 +133,6 @@ export function ShopStorefrontView({ shop }: ShopStorefrontViewProps) {
           )}
         </section>
       )}
-
-      <footer className="mt-auto flex items-center justify-center gap-2 pt-2 text-xs text-text-muted">
-        <Clock aria-hidden="true" className="h-3.5 w-3.5" />
-        <span>Live wait estimates update automatically as cuts finish.</span>
-      </footer>
     </OceanShell>
   );
 }
