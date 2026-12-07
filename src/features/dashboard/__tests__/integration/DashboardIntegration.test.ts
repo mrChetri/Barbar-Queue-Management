@@ -2,7 +2,9 @@
 import crypto from "node:crypto";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { GET as getDashboardRoute } from "@/app/api/dashboard/route";
+import { addWalkInAction } from "@/features/dashboard/actions/addWalkInAction";
 import { nextCustomerAction } from "@/features/dashboard/actions/nextCustomerAction";
+import { removeTicketAction } from "@/features/dashboard/actions/removeTicketAction";
 import { getOrProvisionBarberByClerkId } from "@/features/dashboard/services/BarberProvisioningService";
 import { disconnectPrisma, getPrisma } from "@/shared/db/prisma";
 
@@ -181,4 +183,92 @@ describe("Barber provisioning & atomic nextCustomerAction integration", () => {
     expect(activeServing?.id).toBe(secondWaiting.id);
     expect(firstWaiting.id).not.toBe(activeServing?.id);
   }, 15_000);
+
+  it("enforces ownership on addWalkInAction and removeTicketAction, persists WALK_IN, and preserves average on REMOVED SERVING", async () => {
+    const prisma = getPrisma();
+    const suffix = crypto.randomUUID().slice(0, 8);
+    const clerkA = `clerk_walk_a_${suffix}`;
+    const clerkB = `clerk_walk_b_${suffix}`;
+
+    const barberA = await getOrProvisionBarberByClerkId({
+      clerkUserId: clerkA,
+      name: "Barber A",
+    });
+    const barberB = await getOrProvisionBarberByClerkId({
+      clerkUserId: clerkB,
+      name: "Barber B",
+    });
+    createdBarberIds.push(barberA.id, barberB.id);
+
+    // Unauthenticated rejected
+    mockGetAuthSession.mockResolvedValue({
+      isSignedIn: false,
+      clerkUserId: null,
+    });
+    const unauthWalkIn = await addWalkInAction({ customerName: "Walky" });
+    expect(unauthWalkIn.ok).toBe(false);
+    const unauthRemove = await removeTicketAction({ ticketId: "t_any" });
+    expect(unauthRemove.ok).toBe(false);
+
+    // Barber A adds walk-in
+    mockGetAuthSession.mockResolvedValue({
+      isSignedIn: true,
+      clerkUserId: clerkA,
+    });
+    const walkInResult = await addWalkInAction({
+      customerName: "  Jordan  ",
+      queueId: barberA.queue.id,
+    });
+    expect(walkInResult.ok).toBe(true);
+    if (!walkInResult.ok) return;
+
+    expect(walkInResult.state.waiting).toHaveLength(1);
+    expect(walkInResult.state.waiting[0]?.customerName).toBe("Jordan");
+    expect(walkInResult.state.waiting[0]?.source).toBe("WALK_IN");
+
+    const walkInTicketId = walkInResult.state.waiting[0]!.id;
+
+    // Barber B cannot remove Barber A's ticket
+    mockGetAuthSession.mockResolvedValue({
+      isSignedIn: true,
+      clerkUserId: clerkB,
+    });
+    const crossRemove = await removeTicketAction({ ticketId: walkInTicketId });
+    expect(crossRemove).toMatchObject({ ok: false, code: "FORBIDDEN" });
+
+    // Barber A sets baseline avgServiceMinutes = 18, servedCount = 3 and puts a SERVING ticket in chair
+    await prisma.queue.update({
+      where: { id: barberA.queue.id },
+      data: { avgServiceMinutes: 18, servedCount: 3 },
+    });
+    const servingTicket = await prisma.ticket.create({
+      data: {
+        queueId: barberA.queue.id,
+        customerName: "MidCut",
+        ticketCode: `serving_${suffix}`,
+        status: "SERVING",
+        calledAt: new Date(Date.now() - 8 * 60_000),
+      },
+    });
+
+    mockGetAuthSession.mockResolvedValue({
+      isSignedIn: true,
+      clerkUserId: clerkA,
+    });
+    const removeServingResult = await removeTicketAction({
+      ticketId: servingTicket.id,
+    });
+    expect(removeServingResult.ok).toBe(true);
+    if (!removeServingResult.ok) return;
+
+    expect(removeServingResult.state.serving).toBeNull();
+    expect(removeServingResult.state.avgServiceMinutes).toBe(18);
+    expect(removeServingResult.state.servedCount).toBe(3);
+
+    const dbServing = await prisma.ticket.findUnique({
+      where: { id: servingTicket.id },
+    });
+    expect(dbServing?.status).toBe("REMOVED");
+    expect(dbServing?.endedAt).not.toBeNull();
+  }, 20_000);
 });

@@ -5,8 +5,19 @@ import { BarberDashboardView } from "@/features/dashboard/components/BarberDashb
 import type { DashboardState } from "@/features/dashboard/types/DashboardTypes";
 
 const mockNextCustomerAction = vi.fn();
+const mockAddWalkInAction = vi.fn();
+const mockRemoveTicketAction = vi.fn();
+
 vi.mock("@/features/dashboard/actions/nextCustomerAction", () => ({
   nextCustomerAction: (...args: unknown[]) => mockNextCustomerAction(...args),
+}));
+
+vi.mock("@/features/dashboard/actions/addWalkInAction", () => ({
+  addWalkInAction: (...args: unknown[]) => mockAddWalkInAction(...args),
+}));
+
+vi.mock("@/features/dashboard/actions/removeTicketAction", () => ({
+  removeTicketAction: (...args: unknown[]) => mockRemoveTicketAction(...args),
 }));
 
 vi.mock("@clerk/nextjs", () => ({
@@ -175,5 +186,87 @@ describe("BarberDashboardView", () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens Walk-in modal, validates input, and submits addWalkInAction", async () => {
+    const user = userEvent.setup();
+    mockAddWalkInAction.mockResolvedValue({
+      ok: true,
+      state: {
+        ...baseState,
+        waiting: [
+          ...baseState.waiting,
+          {
+            id: "t_w3",
+            customerName: "Jordan",
+            source: "WALK_IN",
+            joinedAt: "2026-12-07T09:55:00.000Z",
+            calledAt: null,
+          },
+        ],
+      },
+    });
+
+    render(<BarberDashboardView initialState={baseState} clerkEnabled={false} />);
+
+    await user.click(screen.getByRole("button", { name: /Add Walk-in/i }));
+    const dialog = screen.getByRole("dialog", { name: /Add Walk-in/i });
+    expect(dialog).toBeInTheDocument();
+
+    const nameInput = screen.getByLabelText("Customer Name");
+    expect(nameInput).toHaveFocus();
+
+    const submitButton = screen.getByRole("button", {
+      name: /Add to Back of Line/i,
+    });
+    expect(submitButton).toBeDisabled();
+
+    await user.type(nameInput, "  Jordan  ");
+    expect(submitButton).toBeEnabled();
+    await user.click(submitButton);
+
+    await waitFor(() => {
+      expect(mockAddWalkInAction).toHaveBeenCalledWith({
+        customerName: "Jordan",
+        queueId: "queue_1",
+      });
+    });
+
+    expect(screen.getByText("Jordan")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("requires AlertDialog confirmation before calling removeTicketAction", async () => {
+    const user = userEvent.setup();
+    mockRemoveTicketAction.mockResolvedValue({
+      ok: true,
+      state: {
+        ...baseState,
+        waiting: [baseState.waiting[1]],
+      },
+    });
+
+    render(<BarberDashboardView initialState={baseState} clerkEnabled={false} />);
+
+    await user.click(screen.getByRole("button", { name: "Remove Arjun" }));
+    const alertDialog = screen.getByRole("alertdialog");
+    expect(alertDialog).toBeInTheDocument();
+    expect(mockRemoveTicketAction).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(mockRemoveTicketAction).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Remove Arjun" }));
+    await user.click(screen.getByRole("button", { name: "Confirm Remove" }));
+
+    await waitFor(() => {
+      expect(mockRemoveTicketAction).toHaveBeenCalledWith({
+        ticketId: "t_w1",
+      });
+    });
+    await waitFor(() => {
+      expect(screen.queryByText("Arjun")).not.toBeInTheDocument();
+    });
   });
 });

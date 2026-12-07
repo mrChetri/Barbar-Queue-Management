@@ -7,12 +7,22 @@ import {
   Loader2,
   RotateCcw,
   Scissors,
+  Trash2,
+  UserPlus,
   Users,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { addWalkInAction } from "@/features/dashboard/actions/addWalkInAction";
 import { nextCustomerAction } from "@/features/dashboard/actions/nextCustomerAction";
-import type { DashboardState } from "@/features/dashboard/types/DashboardTypes";
+import { removeTicketAction } from "@/features/dashboard/actions/removeTicketAction";
+import { RemoveTicketDialog } from "@/features/dashboard/components/RemoveTicketDialog";
+import { WalkInDialog } from "@/features/dashboard/components/WalkInDialog";
+import type {
+  DashboardMutationResult,
+  DashboardState,
+  DashboardTicketItem,
+} from "@/features/dashboard/types/DashboardTypes";
 import { GlassCard } from "@/shared/components/GlassCard";
 import { Button } from "@/shared/components/ui/Button";
 
@@ -64,6 +74,12 @@ export function BarberDashboardView({
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isMutating, setIsMutating] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [isWalkInOpen, setIsWalkInOpen] = useState(false);
+  const [pendingRemoval, setPendingRemoval] = useState<{
+    ticket: DashboardTicketItem;
+    isServing: boolean;
+  } | null>(null);
   const mutationLockRef = useRef(false);
   const isFetchingRef = useRef(false);
   const stateEpochRef = useRef(0);
@@ -151,28 +167,69 @@ export function BarberDashboardView({
     };
   }, [refreshDashboard]);
 
-  async function handleNextCustomer() {
+  async function runDashboardMutation(
+    action: () => Promise<DashboardMutationResult>,
+    fallbackError: string,
+    onFailure: (message: string) => void,
+  ): Promise<boolean> {
     if (mutationLockRef.current) {
-      return;
+      return false;
     }
     mutationLockRef.current = true;
     setIsMutating(true);
     setActionError(null);
+    setDialogError(null);
 
     try {
-      const result = await nextCustomerAction({ queueId: state.queueId });
+      const result = await action();
       if (!result.ok) {
-        setActionError(result.error);
-        return;
+        onFailure(result.error);
+        return false;
       }
       stateEpochRef.current += 1;
       setState(result.state);
       setNowMs(Date.now());
+      return true;
     } catch {
-      setActionError("Could not advance the queue. Please try again.");
+      onFailure(fallbackError);
+      return false;
     } finally {
       mutationLockRef.current = false;
       setIsMutating(false);
+    }
+  }
+
+  async function handleNextCustomer() {
+    await runDashboardMutation(
+      () => nextCustomerAction({ queueId: state.queueId }),
+      "Could not advance the queue. Please try again.",
+      setActionError,
+    );
+  }
+
+  async function handleAddWalkIn(customerName: string): Promise<string | null> {
+    let errorMessage: string | null = null;
+    await runDashboardMutation(
+      () => addWalkInAction({ customerName, queueId: state.queueId }),
+      "Could not add walk-in customer. Please try again.",
+      (message) => {
+        errorMessage = message;
+      },
+    );
+    return errorMessage;
+  }
+
+  async function handleConfirmRemove() {
+    if (!pendingRemoval) {
+      return;
+    }
+    const succeeded = await runDashboardMutation(
+      () => removeTicketAction({ ticketId: pendingRemoval.ticket.id }),
+      "Could not remove customer. Please try again.",
+      setDialogError,
+    );
+    if (succeeded) {
+      setPendingRemoval(null);
     }
   }
 
@@ -234,11 +291,29 @@ export function BarberDashboardView({
                 </div>
 
                 {state.serving ? (
-                  <div className="space-y-1">
-                    <p className="font-display text-3xl font-black text-text-primary">
-                      {state.serving.customerName}
-                    </p>
-                    {state.serving.source === "WALK_IN" ? <WalkInBadge /> : null}
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <p className="truncate font-display text-3xl font-black text-text-primary">
+                        {state.serving.customerName}
+                      </p>
+                      {state.serving.source === "WALK_IN" ? <WalkInBadge /> : null}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      disabled={isMutating}
+                      aria-label={`Remove ${state.serving.customerName}`}
+                      onClick={() =>
+                        setPendingRemoval({
+                          ticket: state.serving!,
+                          isServing: true,
+                        })
+                      }
+                      className="min-h-11 min-w-11 shrink-0 px-3.5 text-sm"
+                    >
+                      <Trash2 aria-hidden="true" className="h-4 w-4" />
+                      Remove
+                    </Button>
                   </div>
                 ) : (
                   <p className="py-2 text-base font-medium text-text-secondary">
@@ -290,6 +365,17 @@ export function BarberDashboardView({
                   ) : null}
                 </>
               )}
+            </Button>
+
+            <Button
+              type="button"
+              variant="gold"
+              className="min-h-12 w-full"
+              disabled={isMutating}
+              onClick={() => setIsWalkInOpen(true)}
+            >
+              <UserPlus aria-hidden="true" className="h-5 w-5" />
+              Add Walk-in
             </Button>
 
             <GlassCard className="grid grid-cols-3 gap-3 text-center">
@@ -364,13 +450,13 @@ export function BarberDashboardView({
                             }
                           />
                           <GlassCard className="flex items-center justify-between gap-3 p-4">
-                            <div className="flex items-center gap-3">
-                              <span className="font-display flex h-8 min-w-8 items-center justify-center rounded-full bg-white/10 px-2 text-sm font-extrabold tabular-nums text-text-primary">
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span className="font-display flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-white/10 px-2 text-sm font-extrabold tabular-nums text-text-primary">
                                 #{index + 1}
                               </span>
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  <p className="text-base font-semibold text-text-primary">
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="truncate text-base font-semibold text-text-primary">
                                     {ticket.customerName}
                                   </p>
                                   {ticket.source === "WALK_IN" ? (
@@ -382,6 +468,19 @@ export function BarberDashboardView({
                                 </p>
                               </div>
                             </div>
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              disabled={isMutating}
+                              aria-label={`Remove ${ticket.customerName}`}
+                              onClick={() =>
+                                setPendingRemoval({ ticket, isServing: false })
+                              }
+                              className="min-h-11 min-w-11 shrink-0 px-3.5 text-sm"
+                            >
+                              <Trash2 aria-hidden="true" className="h-4 w-4" />
+                              Remove
+                            </Button>
                           </GlassCard>
                         </motion.li>
                       );
@@ -393,6 +492,25 @@ export function BarberDashboardView({
           </section>
         </div>
       </main>
+
+      <WalkInDialog
+        open={isWalkInOpen}
+        isSubmitting={isMutating}
+        onClose={() => setIsWalkInOpen(false)}
+        onSubmit={handleAddWalkIn}
+      />
+
+      <RemoveTicketDialog
+        ticket={pendingRemoval?.ticket ?? null}
+        isServing={pendingRemoval?.isServing ?? false}
+        isSubmitting={isMutating}
+        error={dialogError}
+        onCancel={() => {
+          setDialogError(null);
+          setPendingRemoval(null);
+        }}
+        onConfirm={() => void handleConfirmRemove()}
+      />
     </div>
   );
 }

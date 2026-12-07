@@ -19,10 +19,12 @@ export interface DashboardState {
   waiting: DashboardTicketItem[];
 }
 
-export type NextCustomerResult =
+export type DashboardMutationResult =
   | { ok: true; state: DashboardState }
   | {
       ok: false;
       code: "UNAUTHENTICATED" | "FORBIDDEN" | "INVALID_INPUT" | "UNKNOWN";
       error: string;
     };
+
+export type NextCustomerResult = DashboardMutationResult;
