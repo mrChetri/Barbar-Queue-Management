@@ -1,43 +1,12 @@
 import crypto from "node:crypto";
 import { joinQueueSchema } from "@/features/queue/schemas/QueueSchemas";
-import {
-  calculateTicketWaitMinutes,
-  formatWaitLabel,
-  getExpectedServiceMinutes,
-  roundWaitMinutes,
-} from "@/features/queue/services/WaitTimeEstimator";
+import { estimateQueueWait } from "@/shared/utils/waitTimeEstimator";
 import type {
   JoinQueueResult,
   PublicQueueSummary,
   TicketStatusPayload,
 } from "@/features/queue/types/QueueTypes";
 import { getPrisma } from "@/shared/db/prisma";
-
-function estimateQueueWait(input: {
-  defaultServiceMinutes: number;
-  avgServiceMinutes: number;
-  servedCount: number;
-  waitingAhead: number;
-  servingCalledAt: Date | null;
-}): { estimatedWaitMinutes: number; estimatedWaitLabel: string } {
-  const expectedServiceMinutes = getExpectedServiceMinutes({
-    defaultServiceMinutes: input.defaultServiceMinutes,
-    avgServiceMinutes: input.avgServiceMinutes,
-    servedCount: input.servedCount,
-  });
-
-  const rawWait = calculateTicketWaitMinutes({
-    waitingAhead: input.waitingAhead,
-    expectedServiceMinutes,
-    servingCalledAt: input.servingCalledAt,
-  });
-  const estimatedWaitMinutes = roundWaitMinutes(rawWait);
-
-  return {
-    estimatedWaitMinutes,
-    estimatedWaitLabel: formatWaitLabel(estimatedWaitMinutes),
-  };
-}
 
 /** Fetch public queue summary for a barber's QR join page. */
 export async function getPublicQueueSummary(
