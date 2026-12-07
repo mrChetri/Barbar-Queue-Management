@@ -2,9 +2,9 @@ import crypto from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { computeUpdatedServiceAverage } from "@/features/dashboard/services/ServiceAverageCalculator";
 import type {
+  DashboardMutationResult,
   DashboardState,
   DashboardTicketItem,
-  NextCustomerResult,
 } from "@/features/dashboard/types/DashboardTypes";
 import { getPrisma } from "@/shared/db/prisma";
 
@@ -31,6 +31,79 @@ const TICKET_ITEM_SELECT = {
   joinedAt: true,
   calledAt: true,
 } as const;
+
+interface LockedQueueRow {
+  id: string;
+  avgServiceMinutes: number;
+  servedCount: number;
+}
+
+type TxStepResult =
+  | { ok: true }
+  | { ok: false; code: "FORBIDDEN" | "INVALID_INPUT"; error: string };
+
+async function lockOwnedQueue(
+  tx: Prisma.TransactionClient,
+  barberId: string,
+  expectedQueueId?: string,
+): Promise<
+  | { ok: true; queue: LockedQueueRow }
+  | { ok: false; code: "FORBIDDEN"; error: string }
+> {
+  const lockedQueues = await tx.$queryRaw<LockedQueueRow[]>`
+    SELECT id, "avgServiceMinutes", "servedCount"
+    FROM "Queue"
+    WHERE "barberId" = ${barberId}
+    FOR UPDATE
+  `;
+
+  const queue = lockedQueues[0];
+  if (!queue) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      error: "Queue not found for this barber.",
+    };
+  }
+
+  if (expectedQueueId && queue.id !== expectedQueueId) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      error: "You do not have permission to modify this queue.",
+    };
+  }
+
+  return { ok: true, queue };
+}
+
+async function withOwnedQueueTransaction(
+  barberId: string,
+  expectedQueueId: string | undefined,
+  callback: (
+    tx: Prisma.TransactionClient,
+    queue: LockedQueueRow,
+  ) => Promise<TxStepResult>,
+): Promise<DashboardMutationResult> {
+  const prisma = getPrisma();
+
+  const txResult = await prisma.$transaction(async (tx) => {
+    const owned = await lockOwnedQueue(tx, barberId, expectedQueueId);
+    if (!owned.ok) {
+      return owned;
+    }
+    return callback(tx, owned.queue);
+  });
+
+  if (!txResult.ok) {
+    return txResult;
+  }
+
+  return {
+    ok: true,
+    state: await getDashboardState(barberId),
+  };
+}
 
 /** Fetch the current dashboard state scoped strictly by internal Barber.id. */
 export async function getDashboardState(
@@ -82,47 +155,6 @@ export async function getDashboardState(
   };
 }
 
-interface LockedQueueRow {
-  id: string;
-  avgServiceMinutes: number;
-  servedCount: number;
-}
-
-async function lockOwnedQueue(
-  tx: Prisma.TransactionClient,
-  barberId: string,
-  expectedQueueId?: string,
-): Promise<
-  | { ok: true; queue: LockedQueueRow }
-  | { ok: false; code: "FORBIDDEN"; error: string }
-> {
-  const lockedQueues = await tx.$queryRaw<LockedQueueRow[]>`
-    SELECT id, "avgServiceMinutes", "servedCount"
-    FROM "Queue"
-    WHERE "barberId" = ${barberId}
-    FOR UPDATE
-  `;
-
-  const queue = lockedQueues[0];
-  if (!queue) {
-    return {
-      ok: false,
-      code: "FORBIDDEN",
-      error: "Queue not found for this barber.",
-    };
-  }
-
-  if (expectedQueueId && queue.id !== expectedQueueId) {
-    return {
-      ok: false,
-      code: "FORBIDDEN",
-      error: "You do not have permission to modify this queue.",
-    };
-  }
-
-  return { ok: true, queue };
-}
-
 /**
  * Atomically finish the current SERVING ticket (updating learned average if
  * 2..120 min) and promote the earliest WAITING ticket to SERVING under a
@@ -131,79 +163,66 @@ async function lockOwnedQueue(
 export async function advanceQueueToNextCustomer(
   barberId: string,
   expectedQueueId?: string,
-): Promise<NextCustomerResult> {
-  const prisma = getPrisma();
-
-  const txResult = await prisma.$transaction(async (tx) => {
-    const owned = await lockOwnedQueue(tx, barberId, expectedQueueId);
-    if (!owned.ok) {
-      return owned;
-    }
-    const { queue } = owned;
-
-    const now = new Date();
-    const servingTicket = await tx.ticket.findFirst({
-      where: { queueId: queue.id, status: "SERVING" },
-      select: { id: true, calledAt: true },
-    });
-
-    if (servingTicket) {
-      await tx.ticket.update({
-        where: { id: servingTicket.id },
-        data: {
-          status: "DONE",
-          finishedAt: now,
-          endedAt: now,
-        },
+): Promise<DashboardMutationResult> {
+  return withOwnedQueueTransaction(
+    barberId,
+    expectedQueueId,
+    async (tx, queue) => {
+      const now = new Date();
+      const servingTicket = await tx.ticket.findFirst({
+        where: { queueId: queue.id, status: "SERVING" },
+        select: { id: true, calledAt: true },
       });
 
-      if (servingTicket.calledAt) {
-        const averageUpdate = computeUpdatedServiceAverage({
-          currentAvg: queue.avgServiceMinutes,
-          currentServedCount: queue.servedCount,
-          calledAt: servingTicket.calledAt,
-          finishedAt: now,
+      if (servingTicket) {
+        await tx.ticket.update({
+          where: { id: servingTicket.id },
+          data: {
+            status: "DONE",
+            finishedAt: now,
+            endedAt: now,
+          },
         });
 
-        if (averageUpdate.updated) {
-          await tx.queue.update({
-            where: { id: queue.id },
-            data: {
-              avgServiceMinutes: averageUpdate.avgServiceMinutes,
-              servedCount: averageUpdate.servedCount,
-            },
+        if (servingTicket.calledAt) {
+          const averageUpdate = computeUpdatedServiceAverage({
+            currentAvg: queue.avgServiceMinutes,
+            currentServedCount: queue.servedCount,
+            calledAt: servingTicket.calledAt,
+            finishedAt: now,
           });
+
+          if (averageUpdate.updated) {
+            await tx.queue.update({
+              where: { id: queue.id },
+              data: {
+                avgServiceMinutes: averageUpdate.avgServiceMinutes,
+                servedCount: averageUpdate.servedCount,
+              },
+            });
+          }
         }
       }
-    }
 
-    const nextWaiting = await tx.ticket.findFirst({
-      where: { queueId: queue.id, status: "WAITING" },
-      orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
-      select: { id: true },
-    });
-
-    if (nextWaiting) {
-      await tx.ticket.update({
-        where: { id: nextWaiting.id },
-        data: {
-          status: "SERVING",
-          calledAt: now,
-        },
+      const nextWaiting = await tx.ticket.findFirst({
+        where: { queueId: queue.id, status: "WAITING" },
+        orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
+        select: { id: true },
       });
-    }
 
-    return { ok: true as const };
-  });
+      if (nextWaiting) {
+        await tx.ticket.update({
+          where: { id: nextWaiting.id },
+          data: {
+            status: "SERVING",
+            calledAt: now,
+          },
+        });
+      }
 
-  if (!txResult.ok) {
-    return txResult;
-  }
-
-  return {
-    ok: true,
-    state: await getDashboardState(barberId),
-  };
+      return { ok: true };
+    },
+  );
 }
 
 /** Append a phone-less WALK_IN ticket to the back of the authenticated barber's queue. */
@@ -211,36 +230,23 @@ export async function addWalkInToQueue(
   barberId: string,
   customerName: string,
   expectedQueueId?: string,
-): Promise<NextCustomerResult> {
-  const prisma = getPrisma();
-
-  const txResult = await prisma.$transaction(async (tx) => {
-    const owned = await lockOwnedQueue(tx, barberId, expectedQueueId);
-    if (!owned.ok) {
-      return owned;
-    }
-
-    await tx.ticket.create({
-      data: {
-        queueId: owned.queue.id,
-        customerName,
-        ticketCode: crypto.randomBytes(16).toString("base64url"),
-        status: "WAITING",
-        source: "WALK_IN",
-      },
-    });
-
-    return { ok: true as const };
-  });
-
-  if (!txResult.ok) {
-    return txResult;
-  }
-
-  return {
-    ok: true,
-    state: await getDashboardState(barberId),
-  };
+): Promise<DashboardMutationResult> {
+  return withOwnedQueueTransaction(
+    barberId,
+    expectedQueueId,
+    async (tx, queue) => {
+      await tx.ticket.create({
+        data: {
+          queueId: queue.id,
+          customerName,
+          ticketCode: crypto.randomBytes(16).toString("base64url"),
+          status: "WAITING",
+          source: "WALK_IN",
+        },
+      });
+      return { ok: true };
+    },
+  );
 }
 
 /**
@@ -250,32 +256,25 @@ export async function addWalkInToQueue(
 export async function removeTicketFromQueue(
   barberId: string,
   ticketId: string,
-): Promise<NextCustomerResult> {
-  const prisma = getPrisma();
-
-  const txResult = await prisma.$transaction(async (tx) => {
-    const owned = await lockOwnedQueue(tx, barberId);
-    if (!owned.ok) {
-      return owned;
-    }
-
+): Promise<DashboardMutationResult> {
+  return withOwnedQueueTransaction(barberId, undefined, async (tx, queue) => {
     const ticket = await tx.ticket.findUnique({
       where: { id: ticketId },
       select: { id: true, queueId: true, status: true },
     });
 
-    if (!ticket || ticket.queueId !== owned.queue.id) {
+    if (!ticket || ticket.queueId !== queue.id) {
       return {
-        ok: false as const,
-        code: "FORBIDDEN" as const,
+        ok: false,
+        code: "FORBIDDEN",
         error: "You do not have permission to modify this ticket.",
       };
     }
 
     if (ticket.status !== "WAITING" && ticket.status !== "SERVING") {
       return {
-        ok: false as const,
-        code: "INVALID_INPUT" as const,
+        ok: false,
+        code: "INVALID_INPUT",
         error: "Only active waiting or serving tickets can be removed.",
       };
     }
@@ -288,15 +287,44 @@ export async function removeTicketFromQueue(
       },
     });
 
-    return { ok: true as const };
+    return { ok: true };
   });
+}
 
-  if (!txResult.ok) {
-    return txResult;
-  }
+/** Toggle the authenticated barber's queue `isOpen` status. */
+export async function toggleQueueOpen(
+  barberId: string,
+  isOpen: boolean,
+  expectedQueueId?: string,
+): Promise<DashboardMutationResult> {
+  return withOwnedQueueTransaction(
+    barberId,
+    expectedQueueId,
+    async (tx, queue) => {
+      await tx.queue.update({
+        where: { id: queue.id },
+        data: { isOpen },
+      });
+      return { ok: true };
+    },
+  );
+}
 
-  return {
-    ok: true,
-    state: await getDashboardState(barberId),
-  };
+/** Rotate the authenticated barber's `joinSlug` (16-byte URL-safe), keeping existing tickets intact. */
+export async function regenerateQueueJoinSlug(
+  barberId: string,
+  expectedQueueId?: string,
+): Promise<DashboardMutationResult> {
+  return withOwnedQueueTransaction(
+    barberId,
+    expectedQueueId,
+    async (tx, queue) => {
+      const nextJoinSlug = crypto.randomBytes(16).toString("base64url");
+      await tx.queue.update({
+        where: { id: queue.id },
+        data: { joinSlug: nextJoinSlug },
+      });
+      return { ok: true };
+    },
+  );
 }

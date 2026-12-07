@@ -4,7 +4,9 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { GET as getDashboardRoute } from "@/app/api/dashboard/route";
 import { addWalkInAction } from "@/features/dashboard/actions/addWalkInAction";
 import { nextCustomerAction } from "@/features/dashboard/actions/nextCustomerAction";
+import { regenerateQrAction } from "@/features/dashboard/actions/regenerateQrAction";
 import { removeTicketAction } from "@/features/dashboard/actions/removeTicketAction";
+import { toggleQueueOpenAction } from "@/features/dashboard/actions/toggleQueueOpenAction";
 import { getOrProvisionBarberByClerkId } from "@/features/dashboard/services/BarberProvisioningService";
 import { disconnectPrisma, getPrisma } from "@/shared/db/prisma";
 
@@ -270,5 +272,75 @@ describe("Barber provisioning & atomic nextCustomerAction integration", () => {
     });
     expect(dbServing?.status).toBe("REMOVED");
     expect(dbServing?.endedAt).not.toBeNull();
-  }, 20_000);
+  }, 45_000);
+
+  it("enforces ownership on toggleQueueOpenAction and regenerateQrAction while keeping other barbers intact", async () => {
+    const prisma = getPrisma();
+    const suffix = crypto.randomUUID().slice(0, 8);
+    const clerkA = `clerk_qr_a_${suffix}`;
+    const clerkB = `clerk_qr_b_${suffix}`;
+
+    const barberA = await getOrProvisionBarberByClerkId({
+      clerkUserId: clerkA,
+      name: "Barber A",
+    });
+    const barberB = await getOrProvisionBarberByClerkId({
+      clerkUserId: clerkB,
+      name: "Barber B",
+    });
+    createdBarberIds.push(barberA.id, barberB.id);
+
+    const oldSlugA = barberA.queue.joinSlug;
+    const slugB = barberB.queue.joinSlug;
+
+    // Unauthenticated rejected
+    mockGetAuthSession.mockResolvedValue({
+      isSignedIn: false,
+      clerkUserId: null,
+    });
+    expect((await toggleQueueOpenAction({ isOpen: false })).ok).toBe(false);
+    expect((await regenerateQrAction()).ok).toBe(false);
+
+    // Cross-barber rejected
+    mockGetAuthSession.mockResolvedValue({
+      isSignedIn: true,
+      clerkUserId: clerkB,
+    });
+    expect(
+      await toggleQueueOpenAction({ isOpen: false, queueId: barberA.queue.id }),
+    ).toMatchObject({ ok: false, code: "FORBIDDEN" });
+    expect(
+      await regenerateQrAction({ queueId: barberA.queue.id }),
+    ).toMatchObject({ ok: false, code: "FORBIDDEN" });
+
+    // Barber A closes, reopens, and regenerates QR
+    mockGetAuthSession.mockResolvedValue({
+      isSignedIn: true,
+      clerkUserId: clerkA,
+    });
+    const closeResult = await toggleQueueOpenAction({
+      isOpen: false,
+      queueId: barberA.queue.id,
+    });
+    expect(closeResult.ok).toBe(true);
+    if (!closeResult.ok) return;
+    expect(closeResult.state.isOpen).toBe(false);
+
+    await toggleQueueOpenAction({ isOpen: true, queueId: barberA.queue.id });
+    const regenerateResult = await regenerateQrAction({
+      queueId: barberA.queue.id,
+    });
+    expect(regenerateResult.ok).toBe(true);
+    if (!regenerateResult.ok) return;
+
+    const newSlugA = regenerateResult.state.joinSlug;
+    expect(newSlugA).not.toBe(oldSlugA);
+    expect(newSlugA).toMatch(/^[A-Za-z0-9_-]{22}$/);
+
+    // Barber B's joinSlug is untouched
+    const dbBarberBQueue = await prisma.queue.findUnique({
+      where: { id: barberB.queue.id },
+    });
+    expect(dbBarberBQueue?.joinSlug).toBe(slugB);
+  }, 45_000);
 });

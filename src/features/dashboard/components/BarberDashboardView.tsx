@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Clock,
   Loader2,
+  QrCode,
   RotateCcw,
   Scissors,
   Trash2,
@@ -15,7 +16,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addWalkInAction } from "@/features/dashboard/actions/addWalkInAction";
 import { nextCustomerAction } from "@/features/dashboard/actions/nextCustomerAction";
+import { regenerateQrAction } from "@/features/dashboard/actions/regenerateQrAction";
 import { removeTicketAction } from "@/features/dashboard/actions/removeTicketAction";
+import { toggleQueueOpenAction } from "@/features/dashboard/actions/toggleQueueOpenAction";
+import { QrCodeDialog } from "@/features/dashboard/components/QrCodeDialog";
 import { RemoveTicketDialog } from "@/features/dashboard/components/RemoveTicketDialog";
 import { WalkInDialog } from "@/features/dashboard/components/WalkInDialog";
 import type {
@@ -76,6 +80,7 @@ export function BarberDashboardView({
   const [actionError, setActionError] = useState<string | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [isWalkInOpen, setIsWalkInOpen] = useState(false);
+  const [isQrOpen, setIsQrOpen] = useState(false);
   const [pendingRemoval, setPendingRemoval] = useState<{
     ticket: DashboardTicketItem;
     isServing: boolean;
@@ -233,6 +238,26 @@ export function BarberDashboardView({
     }
   }
 
+  async function handleToggleOpen() {
+    await runDashboardMutation(
+      () =>
+        toggleQueueOpenAction({
+          isOpen: !state.isOpen,
+          queueId: state.queueId,
+        }),
+      "Could not update queue availability. Please try again.",
+      setActionError,
+    );
+  }
+
+  async function handleRegenerateQr(): Promise<boolean> {
+    return runDashboardMutation(
+      () => regenerateQrAction({ queueId: state.queueId }),
+      "Could not regenerate QR code. Please try again.",
+      setDialogError,
+    );
+  }
+
   const nextLabel = getNextButtonLabel(state);
   const canAdvance = Boolean(state.serving || state.waiting.length > 0);
   const servingElapsed = state.serving
@@ -242,36 +267,62 @@ export function BarberDashboardView({
   return (
     <div className="ocean-backdrop min-h-dvh w-full overflow-x-hidden">
       <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 py-6 lg:max-w-4xl">
-        <header className="ocean-hero-curve flex items-center justify-between gap-3 rounded-3xl px-5 py-4 shadow-lg shadow-black/25">
-          <div className="flex items-center gap-3">
-            <div className="glass-card-elevated flex h-11 w-11 items-center justify-center rounded-full border border-cyan-glow/40">
+        <header className="ocean-hero-curve flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-4 shadow-lg shadow-black/25">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="glass-card-elevated flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-cyan-glow/40">
               <Scissors aria-hidden="true" className="h-5 w-5 text-gold" />
             </div>
-            <div>
-              <h1 className="font-display text-xl font-extrabold text-text-primary sm:text-2xl">
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-xl font-extrabold text-text-primary sm:text-2xl">
                 {state.barberName}&apos;s Chair
               </h1>
-              <span
-                className={
-                  state.isOpen
-                    ? "inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200"
-                    : "inline-flex items-center gap-1.5 text-xs font-semibold text-red-200"
-                }
-              >
-                <span
-                  aria-hidden="true"
-                  className={
-                    state.isOpen
-                      ? "h-2 w-2 rounded-full bg-status-success"
-                      : "h-2 w-2 rounded-full bg-status-danger"
-                  }
-                />
-                {state.isOpen ? "Open" : "Closed"}
+              <span className="text-xs font-medium text-text-secondary">
+                {state.isOpen ? "Accepting customers" : "Queue closed"}
               </span>
             </div>
           </div>
 
-          {clerkEnabled ? <UserButton /> : null}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={state.isOpen}
+              aria-label="Accepting customers"
+              disabled={isMutating}
+              onClick={() => void handleToggleOpen()}
+              className={
+                state.isOpen
+                  ? "inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1.5 rounded-full border border-status-success/40 bg-status-success/15 px-3.5 text-sm font-semibold text-emerald-200 transition-colors hover:bg-status-success/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow focus-visible:ring-offset-2 focus-visible:ring-offset-abyss disabled:opacity-50"
+                  : "inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1.5 rounded-full border border-status-danger/40 bg-status-danger/15 px-3.5 text-sm font-semibold text-red-200 transition-colors hover:bg-status-danger/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow focus-visible:ring-offset-2 focus-visible:ring-offset-abyss disabled:opacity-50"
+              }
+            >
+              <span
+                aria-hidden="true"
+                className={
+                  state.isOpen
+                    ? "h-2 w-2 rounded-full bg-status-success"
+                    : "h-2 w-2 rounded-full bg-status-danger"
+                }
+              />
+              {state.isOpen ? "Open" : "Closed"}
+            </button>
+
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isMutating}
+              onClick={() => {
+                setDialogError(null);
+                setIsQrOpen(true);
+              }}
+              className="min-h-11 min-w-11 px-3.5 text-sm"
+            >
+              <QrCode aria-hidden="true" className="h-4 w-4" />
+              QR Code
+            </Button>
+
+            {clerkEnabled ? <UserButton /> : null}
+          </div>
         </header>
 
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
@@ -510,6 +561,19 @@ export function BarberDashboardView({
           setPendingRemoval(null);
         }}
         onConfirm={() => void handleConfirmRemove()}
+      />
+
+      <QrCodeDialog
+        open={isQrOpen}
+        joinSlug={state.joinSlug}
+        barberName={state.barberName}
+        isSubmitting={isMutating}
+        error={dialogError}
+        onClose={() => {
+          setDialogError(null);
+          setIsQrOpen(false);
+        }}
+        onRegenerate={handleRegenerateQr}
       />
     </div>
   );

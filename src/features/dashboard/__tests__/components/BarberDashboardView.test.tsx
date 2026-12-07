@@ -7,6 +7,8 @@ import type { DashboardState } from "@/features/dashboard/types/DashboardTypes";
 const mockNextCustomerAction = vi.fn();
 const mockAddWalkInAction = vi.fn();
 const mockRemoveTicketAction = vi.fn();
+const mockToggleQueueOpenAction = vi.fn();
+const mockRegenerateQrAction = vi.fn();
 
 vi.mock("@/features/dashboard/actions/nextCustomerAction", () => ({
   nextCustomerAction: (...args: unknown[]) => mockNextCustomerAction(...args),
@@ -18,6 +20,15 @@ vi.mock("@/features/dashboard/actions/addWalkInAction", () => ({
 
 vi.mock("@/features/dashboard/actions/removeTicketAction", () => ({
   removeTicketAction: (...args: unknown[]) => mockRemoveTicketAction(...args),
+}));
+
+vi.mock("@/features/dashboard/actions/toggleQueueOpenAction", () => ({
+  toggleQueueOpenAction: (...args: unknown[]) =>
+    mockToggleQueueOpenAction(...args),
+}));
+
+vi.mock("@/features/dashboard/actions/regenerateQrAction", () => ({
+  regenerateQrAction: (...args: unknown[]) => mockRegenerateQrAction(...args),
 }));
 
 vi.mock("@clerk/nextjs", () => ({
@@ -268,5 +279,73 @@ describe("BarberDashboardView", () => {
     await waitFor(() => {
       expect(screen.queryByText("Arjun")).not.toBeInTheDocument();
     });
+  });
+
+  it("toggles queue Open/Closed via Accepting customers switch", async () => {
+    const user = userEvent.setup();
+    mockToggleQueueOpenAction.mockResolvedValue({
+      ok: true,
+      state: { ...baseState, isOpen: false },
+    });
+
+    render(<BarberDashboardView initialState={baseState} clerkEnabled={false} />);
+
+    const toggle = screen.getByRole("switch", { name: "Accepting customers" });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(toggle).toHaveTextContent("Open");
+
+    await user.click(toggle);
+
+    await waitFor(() => {
+      expect(mockToggleQueueOpenAction).toHaveBeenCalledWith({
+        isOpen: false,
+        queueId: "queue_1",
+      });
+    });
+
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect(toggle).toHaveTextContent("Closed");
+  });
+
+  it("opens QR modal, copies link, and confirms before calling regenerateQrAction", async () => {
+    const user = userEvent.setup();
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+
+    mockRegenerateQrAction.mockResolvedValue({
+      ok: true,
+      state: { ...baseState, joinSlug: "imran-new-slug" },
+    });
+
+    render(<BarberDashboardView initialState={baseState} clerkEnabled={false} />);
+
+    await user.click(screen.getByRole("button", { name: /QR Code/i }));
+    expect(
+      screen.getByRole("dialog", { name: /Imran's QR Code/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/\/q\/imran-abc/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Copy Link/i }));
+    expect(writeTextMock).toHaveBeenCalledWith(
+      expect.stringContaining("/q/imran-abc"),
+    );
+
+    await user.click(screen.getByRole("button", { name: /Regenerate QR/i }));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    expect(mockRegenerateQrAction).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("button", { name: /Confirm Regenerate/i }),
+    );
+
+    await waitFor(() => {
+      expect(mockRegenerateQrAction).toHaveBeenCalledWith({
+        queueId: "queue_1",
+      });
+    });
+    expect(screen.getByText(/\/q\/imran-new-slug/)).toBeInTheDocument();
   });
 });
