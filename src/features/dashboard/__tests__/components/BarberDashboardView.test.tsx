@@ -247,6 +247,26 @@ describe("BarberDashboardView", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("restores keyboard focus after closing a walk-in dialog and resets the form when reopened", async () => {
+    const user = userEvent.setup();
+    render(<BarberDashboardView initialState={baseState} clerkEnabled={false} />);
+    const trigger = screen.getByRole("button", { name: /Add Walk-in/i });
+    await user.click(trigger);
+    const name = screen.getByLabelText("Customer Name");
+    expect(name).toHaveFocus();
+    await user.type(name, "Temporary draft");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    await user.click(trigger);
+    expect(screen.getByLabelText("Customer Name")).toHaveValue("");
+    expect(screen.getByLabelText("Customer Name")).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Close walk-in dialog" })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+  });
+
   it("requires AlertDialog confirmation before calling removeTicketAction", async () => {
     const user = userEvent.setup();
     mockRemoveTicketAction.mockResolvedValue({
@@ -305,6 +325,19 @@ describe("BarberDashboardView", () => {
 
     expect(toggle).toHaveAttribute("aria-checked", "false");
     expect(toggle).toHaveTextContent("Closed");
+  });
+
+  it("provides a manual fallback if clipboard access is unavailable", async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockRejectedValue(new Error("Denied")) },
+      configurable: true,
+    });
+    render(<BarberDashboardView initialState={baseState} clerkEnabled={false} />);
+    await user.click(screen.getByRole("button", { name: /QR Code/i }));
+    await user.click(screen.getByRole("button", { name: /Copy Link/i }));
+    expect(await screen.findByText("Unable to copy automatically. Select and copy the URL above.")).toBeInTheDocument();
+    expect(screen.getByText(/\/q\/imran-abc/)).toHaveClass("select-all");
   });
 
   it("opens QR modal, copies link, and confirms before calling regenerateQrAction", async () => {

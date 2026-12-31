@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import HomePage from "@/app/page";
 import { LandingView } from "@/features/landing/components/LandingView";
@@ -43,6 +44,24 @@ describe("LandingView", () => {
     ).not.toBeInTheDocument();
     expect(screen.getByText(/your turn progress/i)).toBeInTheDocument();
     expect(screen.getByText(/print your qr/i)).toBeInTheDocument();
+  });
+
+  it("lets a visitor explore the sample queue without authentication", async () => {
+    const user = userEvent.setup();
+    render(<LandingView isSignedIn={false} clerkEnabled={false} />);
+    expect(screen.getByText(/this sample does not change a real queue/i)).toBeInTheDocument();
+    expect(screen.getByText("3rd")).toBeInTheDocument();
+    const advance = screen.getByRole("button", { name: "Advance sample queue" });
+    await user.click(advance);
+    expect(screen.getByText("2nd")).toBeInTheDocument();
+    await user.click(advance);
+    expect(screen.getByText("Next")).toBeInTheDocument();
+    await user.click(advance);
+    expect(screen.getByText("Your turn")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+    await user.click(screen.getByRole("button", { name: "Reset demo" }));
+    expect(screen.getByText("3rd")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "33");
   });
 
   it("shows Go to My Dashboard link for signed-in barbers", () => {

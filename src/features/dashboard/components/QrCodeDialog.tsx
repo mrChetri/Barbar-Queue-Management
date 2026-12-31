@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/components/ui/Button";
 import { Modal } from "@/shared/components/ui/Modal";
 
@@ -25,37 +25,42 @@ export interface QrCodeDialogProps {
 }
 
 /** Modal displaying the barber's QR code, copyable join link, and AlertDialog-guarded regeneration. */
-export function QrCodeDialog({
-  open,
+export function QrCodeDialog({ open, ...props }: QrCodeDialogProps) {
+  return open ? <QrCodeDialogContent {...props} /> : null;
+}
+
+function QrCodeDialogContent({
   joinSlug,
   barberName,
   isSubmitting,
   error = null,
   onClose,
   onRegenerate,
-}: QrCodeDialogProps) {
+}: Omit<QrCodeDialogProps, "open">) {
   const [isCopied, setIsCopied] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const origin =
     typeof window !== "undefined" ? window.location.origin : "";
   const joinPath = `/q/${joinSlug}`;
   const joinUrl = origin ? `${origin}${joinPath}` : joinPath;
 
-  useEffect(() => {
-    if (!open) {
-      setIsCopied(false);
-      setIsConfirmOpen(false);
-    }
-  }, [open]);
+  useEffect(() => () => {
+    if (copyTimer.current !== null) clearTimeout(copyTimer.current);
+  }, []);
 
   async function handleCopy() {
+    if (copyTimer.current !== null) clearTimeout(copyTimer.current);
+    setCopyFailed(false);
+    setIsCopied(false);
     try {
       await navigator.clipboard.writeText(joinUrl);
       setIsCopied(true);
-      setTimeout(() => setIsCopied(false), 2000);
+      copyTimer.current = setTimeout(() => setIsCopied(false), 2000);
     } catch {
-      // Clipboard may be unavailable in restricted contexts.
+      setCopyFailed(true);
     }
   }
 
@@ -69,7 +74,7 @@ export function QrCodeDialog({
   return (
     <>
       <Modal
-        open={open && !isConfirmOpen}
+        open={!isConfirmOpen}
         onClose={onClose}
         labelledBy="qr-dialog-title"
         disableDismiss={isSubmitting}
@@ -114,8 +119,11 @@ export function QrCodeDialog({
             />
           </div>
 
-          <p className="w-full truncate rounded-full border border-border-glass bg-abyss/60 px-4 py-2 text-center text-xs text-text-secondary">
+          <p className="w-full select-all break-all rounded-2xl border border-border-glass bg-abyss/60 px-4 py-2 text-center text-xs text-text-secondary">
             {joinUrl}
+          </p>
+          <p role="status" className={copyFailed ? "text-center text-sm text-text-secondary" : "sr-only"}>
+            {copyFailed ? "Unable to copy automatically. Select and copy the URL above." : isCopied ? "Link copied" : ""}
           </p>
 
           {error ? (
@@ -162,7 +170,7 @@ export function QrCodeDialog({
       </Modal>
 
       <Modal
-        open={open && isConfirmOpen}
+        open={isConfirmOpen}
         onClose={() => setIsConfirmOpen(false)}
         role="alertdialog"
         labelledBy="regenerate-qr-title"

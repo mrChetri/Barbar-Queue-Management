@@ -40,7 +40,7 @@ export function BarberAuthCta({
           <ArrowRight aria-hidden="true" className="h-4 w-4" />
         </Button>
         <p className="text-text-muted text-xs">
-          Add Clerk keys in .env.local to enable Google Sign-In.
+          Barber sign-in is temporarily unavailable. You can still try the demo above.
         </p>
       </div>
     );

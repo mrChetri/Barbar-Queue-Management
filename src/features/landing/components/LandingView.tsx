@@ -17,17 +17,17 @@ const HOW_IT_WORKS_STEPS = [
     icon: QrCode,
     title: "Print Your QR",
     description:
-      "Every barber gets a private QR link with instant regenerate.",
+      "Each barber gets a personal QR link they can regenerate anytime.",
   },
   {
     icon: Smartphone,
-    title: "Customers Join in 15s",
-    description: "Name only — no app install, no login, live wait times.",
+    title: "Customers Join in Seconds",
+    description: "Enter a name; no app download or customer account needed.",
   },
   {
     icon: Zap,
     title: "One-Thumb Next",
-    description: "Tap Next as you cut; estimates learn your real pace.",
+    description: "Call the next customer and let wait estimates adapt to your pace.",
   },
 ];
 
@@ -63,7 +63,7 @@ export function LandingView({ isSignedIn, clerkEnabled }: LandingViewProps) {
 
         <p className="glass-card border-cyan-glow/35 text-text-secondary inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium">
           <Sparkles aria-hidden="true" className="text-cyan-glow h-4 w-4" />
-          Scan QR · Join in 15 Seconds
+          Scan QR · Join in Seconds
         </p>
       </section>
 
@@ -71,6 +71,9 @@ export function LandingView({ isSignedIn, clerkEnabled }: LandingViewProps) {
 
       <section className="flex flex-col gap-3" aria-label="Get started">
         <BarberAuthCta isSignedIn={isSignedIn} clerkEnabled={clerkEnabled} />
+        <p className="text-text-secondary text-center text-sm leading-relaxed">
+          Customer? Scan your barber&apos;s QR with your phone camera to join the queue.
+        </p>
 
         <a
           href="#how-it-works"

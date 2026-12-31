@@ -27,12 +27,24 @@ export function Modal({
 }: ModalProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // Focus should move into a newly opened dialog once, not on every render.
   useEffect(() => {
-    if (!open) {
-      return;
-    }
+    if (!open) return;
 
     const previousFocus = document.activeElement as HTMLElement | null;
+    const container = containerRef.current;
+    const initial = container?.querySelector<HTMLElement>("[data-initial-focus]:not([disabled])")
+      ?? container?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
+      ?? container;
+    initial?.focus();
+
+    return () => {
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !disableDismiss) {
@@ -40,29 +52,27 @@ export function Modal({
         return;
       }
 
-      if (event.key === "Tab" && containerRef.current) {
-        const focusable = Array.from(
-          containerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-        );
-        if (focusable.length === 0) return;
+      if (event.key !== "Tab" || !containerRef.current) return;
+      const container = containerRef.current;
+      const focusable = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      if (focusable.length === 0) {
+        event.preventDefault();
+        container.focus();
+        return;
+      }
 
-        const first = focusable[0]!;
-        const last = focusable[focusable.length - 1]!;
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      const active = document.activeElement;
+      const insideFocusable = focusable.some((element) => element === active);
+      if (!insideFocusable || (event.shiftKey && active === first) || (!event.shiftKey && active === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
       }
     };
 
     document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      previousFocus?.focus?.();
-    };
+    return () => document.removeEventListener("keydown", handleKeyDown);
   }, [open, disableDismiss, onClose]);
 
   if (!open) {
@@ -84,11 +94,12 @@ export function Modal({
     >
       <div
         ref={containerRef}
+        tabIndex={-1}
         role={role}
         aria-modal="true"
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
-        className="glass-card-elevated w-full max-w-md rounded-3xl p-6 shadow-2xl"
+        className="glass-card-elevated max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl p-6 shadow-2xl focus-visible:outline-none"
       >
         {children}
       </div>

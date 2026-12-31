@@ -42,6 +42,13 @@ describe("isClerkConfigured", () => {
     expect(isClerkConfigured()).toBe(false);
   });
 
+  it("rejects copied .env.example placeholders", () => {
+    vi.stubEnv("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", "pk_test_replace_with_your_publishable_key");
+    vi.stubEnv("CLERK_SECRET_KEY", "sk_test_replace_with_your_secret_key");
+
+    expect(isClerkConfigured()).toBe(false);
+  });
+
   it("returns true for real Clerk key prefixes", () => {
     vi.stubEnv("NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", "pk_test_real123");
     vi.stubEnv("CLERK_SECRET_KEY", "sk_test_real123");
