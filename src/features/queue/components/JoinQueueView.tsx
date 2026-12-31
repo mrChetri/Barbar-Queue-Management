@@ -32,61 +32,78 @@ export function JoinQueueView({
   summary,
   isNewPerson = false,
 }: JoinQueueViewProps) {
-  const router = useRouter();
+  const { push, replace } = useRouter();
   const [name, setName] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [networkError, setNetworkError] = useState<string | null>(null);
   const [isClosedOverride, setIsClosedOverride] = useState(false);
   const [isInvalidOverride, setIsInvalidOverride] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isCheckingSaved, setIsCheckingSaved] = useState(false);
+  const [savedTicketState, setSavedTicketState] = useState<"idle" | "checking" | "failed">("idle");
+  const [retrySavedAttempt, setRetrySavedAttempt] = useState(0);
   const submitLockRef = useRef(false);
 
+  const joinSlug = summary?.joinSlug;
+
   useEffect(() => {
-    if (!summary || isNewPerson) {
-      return;
-    }
-
-    const savedCode = getSavedTicketCode(summary.joinSlug);
-    if (!savedCode) {
-      return;
-    }
-
     let cancelled = false;
+    const controller = new AbortController();
 
-    void Promise.resolve()
-      .then(() => {
-        if (cancelled) return null;
-        setIsCheckingSaved(true);
-        return fetch(`/api/t/${encodeURIComponent(savedCode)}`, {
+    // Resolve saved tickets only after mounting; localStorage is browser-only.
+    void Promise.resolve().then(async () => {
+      if (cancelled) return;
+      const savedCode = joinSlug && !isNewPerson ? getSavedTicketCode(joinSlug) : null;
+      if (!savedCode || !joinSlug) {
+        setSavedTicketState("idle");
+        return;
+      }
+
+      setSavedTicketState("checking");
+      const timeout = setTimeout(() => controller.abort(), 10_000);
+      try {
+        const response = await fetch(`/api/t/${encodeURIComponent(savedCode)}`, {
           cache: "no-store",
+          signal: controller.signal,
         });
-      })
-      .then(async (res) => {
-        if (cancelled || !res) return;
-        if (!res.ok) {
-          clearSavedTicketCode(summary.joinSlug);
-          setIsCheckingSaved(false);
+        if (cancelled) return;
+
+        if (response.status === 404) {
+          if (getSavedTicketCode(joinSlug) === savedCode) {
+            clearSavedTicketCode(joinSlug);
+          }
+          setSavedTicketState("idle");
           return;
         }
-        const data = (await res.json()) as { status?: string };
+
+        // Outages and unknown responses cannot establish that the ticket ended.
+        if (!response.ok) throw new Error("Ticket lookup failed");
+
+        const data = (await response.json()) as { status?: string };
+        if (cancelled) return;
         if (data.status === "WAITING" || data.status === "SERVING") {
-          router.replace(`/t/${savedCode}`);
+          replace(`/t/${encodeURIComponent(savedCode)}`);
           return;
         }
-        clearSavedTicketCode(summary.joinSlug);
-        setIsCheckingSaved(false);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setIsCheckingSaved(false);
+        if (data.status === "DONE" || data.status === "REMOVED") {
+          if (getSavedTicketCode(joinSlug) === savedCode) {
+            clearSavedTicketCode(joinSlug);
+          }
+          setSavedTicketState("idle");
+          return;
         }
-      });
+        throw new Error("Unknown ticket status");
+      } catch {
+        if (!cancelled) setSavedTicketState("failed");
+      } finally {
+        clearTimeout(timeout);
+      }
+    });
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [summary, isNewPerson, router]);
+  }, [joinSlug, isNewPerson, replace, retrySavedAttempt]);
 
   if (!summary || isInvalidOverride) {
     return (
@@ -111,6 +128,12 @@ export function JoinQueueView({
 
   async function submitJoin() {
     if (!summary || submitLockRef.current) {
+      return;
+    }
+    // Prevent joining again before a previously saved ticket can be checked,
+    // including the short time before the effect runs after hydration.
+    if (!isNewPerson && getSavedTicketCode(summary.joinSlug)) {
+      setSavedTicketState("failed");
       return;
     }
 
@@ -154,7 +177,7 @@ export function JoinQueueView({
         saveTicketCode(summary.joinSlug, result.ticketCode);
       }
 
-      router.push(`/t/${result.ticketCode}`);
+      push(`/t/${encodeURIComponent(result.ticketCode)}`);
     } catch {
       setNetworkError(
         "Unable to reach the server. Please check your connection and try again.",
@@ -211,10 +234,23 @@ export function JoinQueueView({
           </GlassCard>
         ) : null}
 
-        {isCheckingSaved ? (
-          <GlassCard className="flex items-center justify-center gap-3 py-8 text-text-secondary">
-            <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />
-            <span>Checking your active ticket...</span>
+        {savedTicketState === "checking" ? (
+          <GlassCard className="py-8 text-text-secondary">
+            <div role="status" className="flex items-center justify-center gap-3">
+              <Loader2 aria-hidden="true" className="h-5 w-5 motion-safe:animate-spin" />
+              <span>Checking your active ticket...</span>
+            </div>
+          </GlassCard>
+        ) : savedTicketState === "failed" ? (
+          <GlassCard elevated className="space-y-4 text-center">
+            <p role="alert" className="text-base text-text-secondary">
+              We couldn&apos;t check your saved ticket. Your place may still be active;
+              retry before joining again.
+            </p>
+            <Button variant="outline" className="w-full" onClick={() => setRetrySavedAttempt((attempt) => attempt + 1)}>
+              <RotateCcw aria-hidden="true" className="h-4 w-4" />
+              Retry ticket check
+            </Button>
           </GlassCard>
         ) : (
           <>
@@ -283,10 +319,11 @@ export function JoinQueueView({
                       }}
                       placeholder="e.g. Ravi"
                       aria-invalid={Boolean(fieldError)}
+                      aria-describedby={fieldError ? "customer-name-error" : undefined}
                       className="min-h-12 w-full rounded-full border border-border-glass bg-abyss/70 px-5 text-base text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow focus-visible:ring-offset-2 focus-visible:ring-offset-abyss"
                     />
                     {fieldError ? (
-                      <p role="alert" className="px-2 text-sm text-red-300">
+                      <p id="customer-name-error" role="alert" className="px-2 text-sm text-red-300">
                         {fieldError}
                       </p>
                     ) : null}
