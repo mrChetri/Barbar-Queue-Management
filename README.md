@@ -1,28 +1,94 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/stars/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=dark"><img alt="GitHub Stars" src="https://www.shieldcn.dev/github/stars/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/forks/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=dark"><img alt="GitHub Forks" src="https://www.shieldcn.dev/github/forks/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/watchers/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=dark"><img alt="Watchers" src="https://www.shieldcn.dev/github/watchers/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/branches/mrChetri/Barbar-Queue-Management.svg?variant=ghost&amp;size=sm&amp;mode=dark"><img alt="Branches" src="https://www.shieldcn.dev/github/branches/mrChetri/Barbar-Queue-Management.svg?variant=ghost&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/contributors/mrChetri/Barbar-Queue-Management.svg?theme=emerald&amp;size=sm&amp;mode=dark"><img alt="Contributors" src="https://www.shieldcn.dev/github/contributors/mrChetri/Barbar-Queue-Management.svg?theme=emerald&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/last-commit/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=dark"><img alt="Last commit" src="https://www.shieldcn.dev/github/last-commit/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/commits/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=dark"><img alt="Commits" src="https://www.shieldcn.dev/github/commits/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/open-issues/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=dark"><img alt="Open issues" src="https://www.shieldcn.dev/github/open-issues/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/closed-issues/mrChetri/Barbar-Queue-Management.svg?variant=ghost&amp;size=sm&amp;mode=dark"><img alt="Closed issues" src="https://www.shieldcn.dev/github/closed-issues/mrChetri/Barbar-Queue-Management.svg?variant=ghost&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/open-prs/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=dark"><img alt="Open PRs" src="https://www.shieldcn.dev/github/open-prs/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/closed-prs/mrChetri/Barbar-Queue-Management.svg?variant=ghost&amp;size=sm&amp;mode=dark"><img alt="Closed PRs" src="https://www.shieldcn.dev/github/closed-prs/mrChetri/Barbar-Queue-Management.svg?variant=ghost&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/merged-prs/mrChetri/Barbar-Queue-Management.svg?variant=ghost&amp;size=sm&amp;mode=dark"><img alt="Merged PRs" src="https://www.shieldcn.dev/github/merged-prs/mrChetri/Barbar-Queue-Management.svg?variant=ghost&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/release/mrChetri/Barbar-Queue-Management.svg?size=sm&amp;mode=dark"><img alt="Release" src="https://www.shieldcn.dev/github/release/mrChetri/Barbar-Queue-Management.svg?size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/ci/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=dark"><img alt="CI" src="https://www.shieldcn.dev/github/ci/mrChetri/Barbar-Queue-Management.svg?variant=secondary&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/github/license/mrChetri/Barbar-Queue-Management.svg?variant=ghost&amp;size=sm&amp;mode=dark"><img alt="License" src="https://www.shieldcn.dev/github/license/mrChetri/Barbar-Queue-Management.svg?variant=ghost&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/badge/Private-package-red.svg?variant=secondary&amp;size=sm&amp;mode=dark"><img alt="Private package" src="https://www.shieldcn.dev/badge/Private-package-red.svg?variant=secondary&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/badge/Package_mgr-pnpm-F69220.svg?logo=pnpm&amp;variant=branded&amp;size=sm&amp;mode=dark"><img alt="Package mgr · pnpm" src="https://www.shieldcn.dev/badge/Package_mgr-pnpm-F69220.svg?logo=pnpm&amp;variant=branded&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/badge/Language-TypeScript-3178C6.svg?logo=typescript&amp;variant=branded&amp;size=sm&amp;mode=dark"><img alt="Language · TypeScript" src="https://www.shieldcn.dev/badge/Language-TypeScript-3178C6.svg?logo=typescript&amp;variant=branded&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/badge/Lint-ESLint-4B32C3.svg?logo=eslint&amp;variant=branded&amp;size=sm&amp;mode=dark"><img alt="Lint · ESLint" src="https://www.shieldcn.dev/badge/Lint-ESLint-4B32C3.svg?logo=eslint&amp;variant=branded&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/badge/Framework-Next.js-000000.svg?logo=nextdotjs&amp;variant=branded&amp;size=sm&amp;mode=dark"><img alt="Framework · Next.js" src="https://www.shieldcn.dev/badge/Framework-Next.js-000000.svg?logo=nextdotjs&amp;variant=branded&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/badge/Tests-Playwright-2EAD33.svg?logo=playwright&amp;variant=branded&amp;size=sm&amp;mode=dark"><img alt="Tests · Playwright" src="https://www.shieldcn.dev/badge/Tests-Playwright-2EAD33.svg?logo=playwright&amp;variant=branded&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/badge/Hosting-Vercel-000000.svg?logo=vercel&amp;variant=branded&amp;size=sm&amp;mode=dark"><img alt="Hosting · Vercel" src="https://www.shieldcn.dev/badge/Hosting-Vercel-000000.svg?logo=vercel&amp;variant=branded&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/badge/Stack-PostgreSQL-4169E1.svg?logo=postgresql&amp;variant=branded&amp;size=sm&amp;mode=dark"><img alt="PostgreSQL" src="https://www.shieldcn.dev/badge/Stack-PostgreSQL-4169E1.svg?logo=postgresql&amp;variant=branded&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/badge/Stack-React-61DAFB.svg?logo=react&amp;variant=branded&amp;size=sm&amp;mode=dark"><img alt="React" src="https://www.shieldcn.dev/badge/Stack-React-61DAFB.svg?logo=react&amp;variant=branded&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/badge/Stack-Zod-3E67B1.svg?logo=zod&amp;variant=branded&amp;size=sm&amp;mode=dark"><img alt="Zod" src="https://www.shieldcn.dev/badge/Stack-Zod-3E67B1.svg?logo=zod&amp;variant=branded&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/badge/Stack-Prisma-2D3748.svg?logo=prisma&amp;variant=branded&amp;size=sm&amp;mode=dark"><img alt="Prisma" src="https://www.shieldcn.dev/badge/Stack-Prisma-2D3748.svg?logo=prisma&amp;variant=branded&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/badge/Stack-Tailwind_CSS-06B6D4.svg?logo=tailwindcss&amp;variant=branded&amp;size=sm&amp;mode=dark"><img alt="Tailwind CSS" src="https://www.shieldcn.dev/badge/Stack-Tailwind_CSS-06B6D4.svg?logo=tailwindcss&amp;variant=branded&amp;size=sm&amp;mode=light"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://www.shieldcn.dev/badge/Stack-Vitest-6E9F18.svg?logo=vitest&amp;variant=branded&amp;size=sm&amp;mode=dark"><img alt="Vitest" src="https://www.shieldcn.dev/badge/Stack-Vitest-6E9F18.svg?logo=vitest&amp;variant=branded&amp;size=sm&amp;mode=light"></picture>
+# BarberQueue
+
+**A mobile-first walk-in queue management app for barbers and their customers.**
+
+[Live demo](https://barber-queue-gamma.vercel.app) · [Sample shop](https://barber-queue-gamma.vercel.app/s/fade-king) · [Architecture decisions](docs/adr)
+
+## The problem
+
+Walk-in customers often wait in a physical queue without knowing when their turn will arrive. For small barbershops, managing a queue verbally while cutting hair is distracting, and appointment-only booking does not fit every walk-in business.
+
+BarberQueue turns this into a simple, phone-first workflow: customers scan a QR code and see their queue position without creating an account, while barbers can manage customers from a dedicated dashboard. The product aims to reduce uncertainty for customers and interruptions for barbers without requiring an expensive booking system or app installation.
+
+## How it works
+
+1. A barber signs in with Google and gets a personal queue and QR link.
+2. Customers scan the QR code, enter their name, and receive a private ticket URL.
+3. The ticket displays queue position, estimated wait, and status. It refreshes automatically every 30 seconds while visible.
+4. The barber calls the next customer, adds walk-ins, removes tickets, opens or closes the queue, or regenerates the QR link from the dashboard.
+
+## Key features
+
+- Per-barber QR queues and an optional multi-barber shop directory.
+- Customer ticket tracking without account registration or app installation.
+- Adaptive service-time estimates based on completed appointments.
+- Authenticated barber dashboard with queue ownership checks.
+- Transactional queue advancement, backed by a database constraint allowing only one serving ticket per queue.
+- Scheduled cleanup logic for completed or removed tickets older than 30 days.
+
+## Technology
+
+| Layer | Technology |
+| --- | --- |
+| Web application | Next.js (App Router), React, TypeScript |
+| UI | Tailwind CSS, Motion, QRCode.react |
+| Data | PostgreSQL, Prisma ORM |
+| Identity | Clerk (Google sign-in for barbers) |
+| Validation | Zod |
+| Testing | Vitest, React Testing Library, Playwright |
+| Deployment | Vercel |
+
+## Architecture
+
+~~~mermaid
+flowchart LR
+    B[Barber dashboard] --> A[Next.js routes and server actions]
+    C[Customer QR join and ticket] --> A
+    A --> S[Feature services and validation]
+    B -. sign-in .-> CL[Clerk]
+    S --> P[(PostgreSQL via Prisma)]
+~~~
+
+The feature-based structure separates queue, dashboard, shop and retention logic from routes and shared infrastructure. [Architecture decisions](docs/adr) document three key choices: per-barber QR routing, Clerk isolated behind an internal barber ID, and visibility-aware polling instead of WebSockets.
+
+## Run locally
+
+Prerequisites: a supported Node.js version, pnpm, a PostgreSQL development database and a Clerk development application.
+
+~~~bash
+git clone https://github.com/mrChetri/Barbar-Queue-Management.git
+cd Barbar-Queue-Management
+pnpm install
+cp .env.example .env.local
+~~~
+
+Set your own DATABASE_URL, DATABASE_URL_TEST, Clerk keys, CRON_SECRET and NEXT_PUBLIC_APP_URL in .env.local. Never commit actual credentials. Use a dedicated development and test database, not a production database.
+
+~~~bash
+pnpm db:generate
+pnpm db:push
+pnpm db:seed # optional sample shop and queues
+pnpm dev
+~~~
+
+Open http://localhost:3000. With demo data seeded locally, /s/fade-king shows the sample shop directory. Configure Google sign-in in Clerk to use the barber dashboard.
+
+## Quality checks
+
+~~~bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:e2e
+pnpm build
+~~~
+
+The repository contains unit, component, database integration and desktop/mobile end-to-end tests. Database-backed tests need a dedicated test database; browser tests need the configured Playwright browser. Test definitions are available under src/features and tests/.
+
+## Project status and next steps
+
+Deployed portfolio project. The public demo showcases the customer-facing experience; authenticated queue management requires a barber account. This does not claim active commercial usage or an independently audited production system.
+
+A next step would be a pilot in a local barbershop, tracking actual wait times, estimate accuracy, queue abandonment and the effort needed for the barber to manage the queue. Those measurements would help validate the product before expanding it to more shops.
+
+Built by [Gopal Chetri](https://github.com/mrChetri).
