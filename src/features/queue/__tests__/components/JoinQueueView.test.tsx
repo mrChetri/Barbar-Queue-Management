@@ -33,6 +33,7 @@ describe("JoinQueueView", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     mockPush.mockReset();
     mockReplace.mockReset();
     mockJoinQueueAction.mockReset();
@@ -157,6 +158,55 @@ describe("JoinQueueView", () => {
       expect(localStorage.getItem("bqm:ticket:imran-abc")).toBeNull();
     });
     expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it("preserves an active saved ticket if the server returns a temporary error and retries safely", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("bqm:ticket:imran-abc", "existing_999");
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "WAITING" }) }));
+
+    render(<JoinQueueView summary={baseSummary} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your place may still be active");
+    expect(localStorage.getItem("bqm:ticket:imran-abc")).toBe("existing_999");
+    expect(screen.queryByRole("button", { name: "Join Queue" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry ticket check" }));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/t/existing_999"));
+    expect(mockJoinQueueAction).not.toHaveBeenCalled();
+  });
+
+  it("preserves a saved ticket during a connection failure instead of opening a duplicate join form", async () => {
+    localStorage.setItem("bqm:ticket:imran-abc", "existing_999");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Offline")));
+
+    render(<JoinQueueView summary={baseSummary} />);
+    expect(await screen.findByRole("button", { name: "Retry ticket check" })).toBeEnabled();
+    expect(localStorage.getItem("bqm:ticket:imran-abc")).toBe("existing_999");
+    expect(screen.queryByRole("button", { name: "Join Queue" })).not.toBeInTheDocument();
+  });
+
+  it("clears a saved ticket only on a definitive 404 or terminal state", async () => {
+    localStorage.setItem("bqm:ticket:imran-abc", "missing_999");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 404 }));
+
+    render(<JoinQueueView summary={baseSummary} />);
+    await waitFor(() => expect(localStorage.getItem("bqm:ticket:imran-abc")).toBeNull());
+    expect(await screen.findByRole("button", { name: "Join Queue" })).toBeDisabled();
+  });
+
+  it("associates server-side name validation errors with the name input", async () => {
+    const user = userEvent.setup();
+    mockJoinQueueAction.mockResolvedValueOnce({ ok: false, code: "INVALID_INPUT", error: "Use your full name" });
+
+    render(<JoinQueueView summary={baseSummary} />);
+    const name = screen.getByLabelText("Your name");
+    await user.type(name, "Ravi");
+    await user.click(screen.getByRole("button", { name: "Join Queue" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Use your full name");
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(name).toHaveAccessibleDescription("Use your full name");
   });
 
   it("shows inline error with Retry pill when join fails", async () => {
