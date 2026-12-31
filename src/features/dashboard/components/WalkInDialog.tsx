@@ -1,7 +1,7 @@
 "use client";
 
 import { Loader2, UserPlus, X } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { addWalkInSchema } from "@/features/dashboard/schemas/DashboardSchemas";
 import { Button } from "@/shared/components/ui/Button";
 import { Modal } from "@/shared/components/ui/Modal";
@@ -14,24 +14,17 @@ export interface WalkInDialogProps {
 }
 
 /** Modal form for barbers to add a phone-less walk-in customer to the back of the line. */
-export function WalkInDialog({
-  open,
+export function WalkInDialog({ open, ...props }: WalkInDialogProps) {
+  return open ? <WalkInDialogContent {...props} /> : null;
+}
+
+function WalkInDialogContent({
   isSubmitting,
   onClose,
   onSubmit,
-}: WalkInDialogProps) {
+}: Omit<WalkInDialogProps, "open">) {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (open) {
-      setName("");
-      setError(null);
-      inputRef.current?.focus();
-    }
-  }, [open]);
-
   const parsedPreview = addWalkInSchema.safeParse({ customerName: name });
   const isNameValid = parsedPreview.success;
 
@@ -55,7 +48,7 @@ export function WalkInDialog({
 
   return (
     <Modal
-      open={open}
+      open
       onClose={onClose}
       labelledBy="walkin-dialog-title"
       disableDismiss={isSubmitting}
@@ -93,11 +86,10 @@ export function WalkInDialog({
             Customer Name
           </label>
           <input
-            ref={inputRef}
             id="walkin-customer-name"
             name="customerName"
             type="text"
-            autoFocus
+            data-initial-focus
             maxLength={40}
             value={name}
             disabled={isSubmitting}
